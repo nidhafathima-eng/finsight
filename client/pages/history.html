@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FinSight – History</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+
+<button class="hamburger" id="hamburger">☰</button>
+
+<div class="layout">
+  <div class="sidebar" id="sidebar"></div>
+
+  <main class="main-content">
+    <div class="page-header">
+      <h1>🗂️ Transaction History</h1>
+      <p>All your income and expense records</p>
+    </div>
+
+    <!-- Export Buttons -->
+    <div class="export-bar">
+      <button class="btn btn-excel" onclick="exportExcel(allTransactions)">📊 Export Excel</button>
+      <button class="btn btn-csv"   onclick="exportCSV(allTransactions)">📄 Export CSV</button>
+    </div>
+
+    <!-- Filter Bar -->
+    <div class="card" style="margin-bottom:20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <select id="filter-type" class="form-control" style="width:150px" onchange="applyFilter()">
+        <option value="">All Types</option>
+        <option value="income">Income</option>
+        <option value="expense">Expense</option>
+      </select>
+      <select id="filter-cat" class="form-control" style="width:160px" onchange="applyFilter()">
+        <option value="">All Categories</option>
+      </select>
+      <span id="count-label" style="margin-left:auto;color:#7f8c8d;font-size:13px"></span>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th><th>Type</th><th>Category</th>
+            <th>Amount</th><th>Notes</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="history-list">
+          <tr><td colspan="6" style="text-align:center;padding:30px;color:#7f8c8d">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="../js/utils.js"></script>
+<script>
+  let allTransactions = [];
+
+  (async () => {
+    await requireAuth();
+    buildSidebar("history.html");
+    loadHistory();
+  })();
+
+  async function loadHistory() {
+    const { ok, data } = await apiFetch("/transactions/");
+    if (!ok) return;
+    allTransactions = data;
+    populateCategoryFilter(data);
+    renderTable(data);
+  }
+
+  function populateCategoryFilter(transactions) {
+    const cats = [...new Set(transactions.map(t => t.category))].sort();
+    const sel  = document.getElementById("filter-cat");
+    cats.forEach(c => {
+      const opt = document.createElement("option");
+      opt.value = c; opt.textContent = c;
+      sel.appendChild(opt);
+    });
+  }
+
+  function applyFilter() {
+    const type = document.getElementById("filter-type").value;
+    const cat  = document.getElementById("filter-cat").value;
+    const filtered = allTransactions.filter(t =>
+      (!type || t.type === type) && (!cat || t.category === cat)
+    );
+    renderTable(filtered);
+  }
+
+  function renderTable(transactions) {
+    const tbody = document.getElementById("history-list");
+    document.getElementById("count-label").textContent = `${transactions.length} records`;
+
+    if (transactions.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:30px;color:#7f8c8d">No records found</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = transactions.map(t => `
+      <tr>
+        <td>${formatDate(t.date)}</td>
+        <td><span class="badge badge-${t.type}">${t.type}</span></td>
+        <td>${t.category}</td>
+        <td style="font-weight:600;color:${t.type==='income'?'#27ae60':'#e74c3c'}">
+          ${t.type === "income" ? "+" : "-"}${formatCurrency(t.amount)}
+        </td>
+        <td style="color:#7f8c8d">${t.notes || "—"}</td>
+        <td>
+          <a href="edit-transaction.html?id=${t.id}" class="btn btn-outline btn-sm">✏️ Edit</a>
+          <button class="btn btn-danger btn-sm" onclick="deleteTransaction(${t.id})">🗑️</button>
+        </td>
+      </tr>
+    `).join("");
+  }
+
+  async function deleteTransaction(id) {
+    if (!confirm("Delete this transaction?")) return;
+    const { ok } = await apiFetch(`/transactions/${id}`, "DELETE");
+    if (ok) {
+      showToast("Transaction deleted", "success");
+      allTransactions = allTransactions.filter(t => t.id !== id);
+      applyFilter();
+    } else {
+      showToast("Failed to delete", "error");
+    }
+  }
+</script>
+<script src="../js/chatbot.js"></script>
+</body>
+</html>

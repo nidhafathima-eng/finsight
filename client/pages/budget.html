@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FinSight – Budget Planner</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+
+<button class="hamburger" id="hamburger">☰</button>
+
+<div class="layout">
+  <div class="sidebar" id="sidebar"></div>
+
+  <main class="main-content">
+    <div class="page-header">
+      <h1>💰 Budget Planner</h1>
+      <p>Set monthly spending limits and track your progress</p>
+    </div>
+
+    <!-- Alerts Banner -->
+    <div id="alerts-container"></div>
+
+    <!-- Set Budget Form -->
+    <div class="form-card" style="max-width:100%;margin-bottom:24px">
+      <h3 style="margin-bottom:16px;font-size:16px">➕ Set Monthly Budget</h3>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+        <div class="form-group" style="margin:0;flex:1;min-width:140px">
+          <label>Category</label>
+          <select id="b-category" class="form-control">
+            <option value="Food">🍔 Food</option>
+            <option value="Travel">🚌 Travel</option>
+            <option value="Bills">💡 Bills</option>
+            <option value="Rent">🏠 Rent</option>
+            <option value="Shopping">🛍️ Shopping</option>
+            <option value="Other">📦 Other</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin:0;flex:1;min-width:140px">
+          <label>Monthly Limit (₹)</label>
+          <input type="number" id="b-limit" class="form-control" placeholder="e.g. 5000" min="1"/>
+        </div>
+        <div class="form-group" style="margin:0;flex:1;min-width:140px">
+          <label>Month</label>
+          <input type="month" id="b-month" class="form-control"/>
+        </div>
+        <button onclick="saveBudget()" class="btn btn-primary" style="height:44px">💾 Save</button>
+      </div>
+      <div class="alert" id="b-msg" style="margin-top:12px"></div>
+    </div>
+
+    <!-- Budget Progress Cards -->
+    <div id="budget-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px">
+      <div style="text-align:center;padding:40px;color:#7f8c8d;grid-column:1/-1">Loading budgets...</div>
+    </div>
+
+  </main>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="../js/utils.js"></script>
+<script>
+  // Set current month as default
+  const now = new Date();
+  document.getElementById("b-month").value = now.toISOString().slice(0,7);
+
+  (async () => {
+    await requireAuth();
+    buildSidebar("budget.html");
+    loadAlerts();
+    loadBudgetSummary();
+  })();
+
+  // Load overspending alerts at top
+  async function loadAlerts() {
+    const { ok, data } = await apiFetch("/budget/alerts");
+    const container = document.getElementById("alerts-container");
+    if (!ok || data.length === 0) { container.innerHTML = ""; return; }
+
+    container.innerHTML = data.map(a => `
+      <div style="background:${a.status==='exceeded'?'#fdecea':'#fef9e7'};
+                  border-left:4px solid ${a.status==='exceeded'?'#e74c3c':'#f39c12'};
+                  border-radius:8px;padding:14px 18px;margin-bottom:12px;
+                  display:flex;align-items:center;justify-content:space-between">
+        <div>
+          <strong>${a.status==='exceeded'?'🚨':'⚠️'} ${a.category} Budget ${a.status==='exceeded'?'Exceeded':'Warning'}</strong>
+          <div style="font-size:13px;margin-top:2px;color:#555">
+            Spent ${formatCurrency(a.spent)} of ${formatCurrency(a.limit)} limit (${a.percentage}%)
+          </div>
+        </div>
+        <span style="font-weight:700;color:${a.status==='exceeded'?'#e74c3c':'#f39c12'}">${a.percentage}%</span>
+      </div>
+    `).join("");
+  }
+
+  // Load budget vs spending progress bars
+  async function loadBudgetSummary() {
+    const { ok, data } = await apiFetch("/budget/summary");
+    const grid = document.getElementById("budget-grid");
+
+    if (!ok || data.length === 0) {
+      grid.innerHTML = `<div style="text-align:center;padding:40px;color:#7f8c8d;grid-column:1/-1">
+        No budgets set yet. Add one above! 👆</div>`;
+      return;
+    }
+
+    grid.innerHTML = data.map(b => {
+      const pct = Math.min(100, b.percentage);
+      const color = pct >= 100 ? "#e74c3c" : pct >= 80 ? "#f39c12" : "#2ecc71";
+      return `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;margin-bottom:12px">
+            <strong style="font-size:15px">${b.category}</strong>
+            <span style="font-size:13px;color:${color};font-weight:700">${b.percentage}%</span>
+          </div>
+          <!-- Progress bar -->
+          <div style="background:#f0f4f8;border-radius:20px;height:10px;margin-bottom:12px;overflow:hidden">
+            <div style="height:100%;width:${pct}%;background:${color};border-radius:20px;transition:width 0.5s"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;color:#7f8c8d">
+            <span>Spent: <strong style="color:${color}">${formatCurrency(b.spent)}</strong></span>
+            <span>Limit: <strong>${formatCurrency(b.limit)}</strong></span>
+          </div>
+          ${b.limit > 0 ? `<div style="font-size:12px;margin-top:8px;color:#7f8c8d">
+            Remaining: <strong style="color:#2ecc71">${formatCurrency(b.remaining)}</strong>
+          </div>` : ''}
+        </div>
+      `;
+    }).join("");
+  }
+
+  async function saveBudget() {
+    const payload = {
+      category: document.getElementById("b-category").value,
+      limit:    document.getElementById("b-limit").value,
+      month:    document.getElementById("b-month").value
+    };
+
+    if (!payload.limit) {
+      const msg = document.getElementById("b-msg");
+      msg.textContent = "Please enter a limit amount";
+      msg.className = "alert alert-error show";
+      return;
+    }
+
+    const { ok, data } = await apiFetch("/budget/set", "POST", payload);
+    if (ok) {
+      showToast("✅ Budget saved!", "success");
+      document.getElementById("b-limit").value = "";
+      document.getElementById("b-msg").className = "alert";
+      loadBudgetSummary();
+      loadAlerts();
+    } else {
+      const msg = document.getElementById("b-msg");
+      msg.textContent = data.error || "Failed to save budget";
+      msg.className = "alert alert-error show";
+    }
+  }
+</script>
+<script src="../js/chatbot.js"></script>
+</body>
+</html>

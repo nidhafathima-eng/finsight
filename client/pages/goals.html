@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FinSight – Goals & EMI</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+  <style>
+    .tab-bar{display:flex;gap:0;margin-bottom:24px;background:#f0f4f8;border-radius:10px;padding:4px}
+    .tab-btn{flex:1;padding:10px;border:none;background:transparent;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;color:#7f8c8d;transition:all 0.2s}
+    .tab-btn.active{background:white;color:#2c3e50;box-shadow:0 2px 8px rgba(0,0,0,0.1)}
+    .tab-content{display:none}.tab-content.active{display:block}
+    .progress-bar{background:#f0f4f8;border-radius:20px;height:12px;overflow:hidden;margin:10px 0}
+    .progress-fill{height:100%;border-radius:20px;transition:width 0.6s ease}
+    .goal-card{background:white;border-radius:12px;padding:20px;box-shadow:0 4px 15px rgba(0,0,0,0.06);margin-bottom:16px;border-left:4px solid #2ecc71}
+    .emi-card{background:white;border-radius:12px;padding:20px;box-shadow:0 4px 15px rgba(0,0,0,0.06);margin-bottom:16px;border-left:4px solid #3498db}
+    .emi-card.overdue{border-left-color:#e74c3c}.emi-card.due-soon{border-left-color:#f39c12}
+    .calc-result{background:#eafaf1;border-radius:10px;padding:16px;margin-top:16px;display:none}
+    body.dark .goal-card,body.dark .emi-card{background:#242938}
+    body.dark .tab-bar{background:#1e2330}
+    body.dark .tab-btn.active{background:#2a3040;color:#e0e6ed}
+    body.dark .progress-bar{background:#2a3040}
+    body.dark .calc-result{background:#1a3a2a}
+  </style>
+</head>
+<body>
+<button class="hamburger" id="hamburger">☰</button>
+<div class="layout">
+  <div class="sidebar" id="sidebar"></div>
+  <main class="main-content">
+    <div class="page-header">
+      <h1>🎯 Goals, EMI &amp; Emergency Fund</h1>
+      <p>Track your financial goals and loan payments</p>
+    </div>
+    <div class="tab-bar">
+      <button class="tab-btn active" onclick="switchTab('goals',this)">🎯 Savings Goals</button>
+      <button class="tab-btn" onclick="switchTab('emi',this)">💳 EMI Tracker</button>
+      <button class="tab-btn" onclick="switchTab('emergency',this)">🆘 Emergency Fund</button>
+      <button class="tab-btn" onclick="switchTab('calculator',this)">🧮 EMI Calculator</button>
+    </div>
+
+    <!-- GOALS TAB -->
+    <div class="tab-content active" id="tab-goals">
+      <div class="form-card" style="max-width:100%;margin-bottom:20px">
+        <h3 style="margin-bottom:16px">Add New Goal</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px">
+          <div class="form-group" style="margin:0"><label>Goal Name</label><input type="text" id="g-name" class="form-control" placeholder="e.g. New Laptop"/></div>
+          <div class="form-group" style="margin:0"><label>Icon</label>
+            <select id="g-icon" class="form-control">
+              <option value="🎯">🎯 Goal</option><option value="🏠">🏠 House</option><option value="🚗">🚗 Car</option>
+              <option value="✈️">✈️ Travel</option><option value="💻">💻 Laptop</option><option value="📱">📱 Phone</option>
+              <option value="🎓">🎓 Education</option><option value="💍">💍 Wedding</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0"><label>Target (₹)</label><input type="number" id="g-target" class="form-control" placeholder="50000"/></div>
+          <div class="form-group" style="margin:0"><label>Already Saved (₹)</label><input type="number" id="g-saved" class="form-control" value="0"/></div>
+          <div class="form-group" style="margin:0"><label>Target Date</label><input type="date" id="g-deadline" class="form-control"/></div>
+          <div class="form-group" style="margin:0;display:flex;align-items:flex-end"><button onclick="addGoal()" class="btn btn-primary" style="width:100%">Save Goal</button></div>
+        </div>
+      </div>
+      <div id="goals-list"><div style="text-align:center;padding:40px;color:#7f8c8d">Loading...</div></div>
+    </div>
+
+    <!-- EMI TAB -->
+    <div class="tab-content" id="tab-emi">
+      <div class="form-card" style="max-width:100%;margin-bottom:20px">
+        <h3 style="margin-bottom:16px">Add EMI</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px">
+          <div class="form-group" style="margin:0"><label>Loan Name</label><input type="text" id="e-name" class="form-control" placeholder="Home Loan"/></div>
+          <div class="form-group" style="margin:0"><label>Icon</label>
+            <select id="e-icon" class="form-control">
+              <option value="🏠">🏠 Home Loan</option><option value="🚗">🚗 Car Loan</option><option value="📱">📱 Phone EMI</option>
+              <option value="💻">💻 Laptop EMI</option><option value="🎓">🎓 Education Loan</option><option value="💳">💳 Personal Loan</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0"><label>Loan Amount (₹)</label><input type="number" id="e-loan" class="form-control" placeholder="Total loan"/></div>
+          <div class="form-group" style="margin:0"><label>Monthly EMI (₹)</label><input type="number" id="e-amount" class="form-control" placeholder="5000"/></div>
+          <div class="form-group" style="margin:0"><label>End Date</label><input type="date" id="e-due" class="form-control"/></div>
+          <div class="form-group" style="margin:0"><label>Total Months</label><input type="number" id="e-months" class="form-control" placeholder="24"/></div>
+          <div class="form-group" style="margin:0;display:flex;align-items:flex-end"><button onclick="addEMI()" class="btn btn-primary" style="width:100%">Save EMI</button></div>
+        </div>
+      </div>
+      <div id="emi-summary" style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px"></div>
+      <div id="emi-list"><div style="text-align:center;padding:40px;color:#7f8c8d">Loading...</div></div>
+    </div>
+
+    <!-- EMERGENCY FUND TAB -->
+    <div class="tab-content" id="tab-emergency">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+        <div class="card"><h3 style="margin-bottom:20px">Emergency Fund Status</h3><div id="ef-status" style="text-align:center;padding:20px;color:#7f8c8d">Loading...</div></div>
+        <div class="form-card">
+          <h3 style="margin-bottom:16px">Update Fund Amount</h3>
+          <p style="font-size:13px;color:#7f8c8d;margin-bottom:16px">Enter total amount saved as emergency fund</p>
+          <div class="form-group"><label>Saved Amount (₹)</label><input type="number" id="ef-amount" class="form-control" placeholder="30000"/></div>
+          <button onclick="updateEmergencyFund()" class="btn btn-primary">Save</button>
+        </div>
+      </div>
+      <div class="card" style="margin-top:20px">
+        <h3 style="margin-bottom:14px">Tips</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;font-size:13px">
+          <div style="padding:14px;background:#eafaf1;border-radius:10px"><strong>Rule:</strong> Save 3-6 months of monthly expenses</div>
+          <div style="padding:14px;background:#ebf5fb;border-radius:10px"><strong>Where:</strong> High-interest savings or liquid mutual fund</div>
+          <div style="padding:14px;background:#fef9e7;border-radius:10px"><strong>When:</strong> Only for real emergencies — job loss, medical</div>
+          <div style="padding:14px;background:#f5eef8;border-radius:10px"><strong>How:</strong> Save 10% of income monthly until you hit target</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EMI CALCULATOR TAB -->
+    <div class="tab-content" id="tab-calculator">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+        <div class="form-card">
+          <h3 style="margin-bottom:20px">EMI Calculator</h3>
+          <div class="form-group"><label>Loan Amount (₹)</label><input type="number" id="c-principal" class="form-control" placeholder="500000"/></div>
+          <div class="form-group"><label>Annual Interest Rate (%)</label><input type="number" id="c-rate" class="form-control" placeholder="10.5" step="0.1"/></div>
+          <div class="form-group"><label>Tenure (Months)</label><input type="number" id="c-tenure" class="form-control" placeholder="60"/></div>
+          <button onclick="calculateEMI()" class="btn btn-primary">Calculate</button>
+          <div class="calc-result" id="calc-result">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:center">
+              <div><div style="font-size:11px;color:#7f8c8d">Monthly EMI</div><div id="r-emi" style="font-size:22px;font-weight:700;color:#2ecc71"></div></div>
+              <div><div style="font-size:11px;color:#7f8c8d">Total Payment</div><div id="r-total" style="font-size:22px;font-weight:700;color:#3498db"></div></div>
+              <div><div style="font-size:11px;color:#7f8c8d">Total Interest</div><div id="r-interest" style="font-size:22px;font-weight:700;color:#e74c3c"></div></div>
+              <div><div style="font-size:11px;color:#7f8c8d">Principal</div><div id="r-principal" style="font-size:22px;font-weight:700;color:#9b59b6"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h3 style="margin-bottom:14px">Loan Tips</h3>
+          <div style="display:flex;flex-direction:column;gap:10px;font-size:13px">
+            <div style="padding:12px;background:#eafaf1;border-radius:8px">Lower rate = less interest. Always compare lenders.</div>
+            <div style="padding:12px;background:#ebf5fb;border-radius:8px">Shorter tenure = less interest but higher EMI.</div>
+            <div style="padding:12px;background:#fef9e7;border-radius:8px">EMI should not exceed 40% of monthly salary.</div>
+            <div style="padding:12px;background:#f5eef8;border-radius:8px">Pre-pay when possible to reduce interest.</div>
+            <div style="padding:12px;background:#fdecea;border-radius:8px">Avoid credit card EMIs - 24-36% interest rate!</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="../js/utils.js"></script>
+<script>
+  (async()=>{await requireAuth();buildSidebar("goals.html");loadGoals();loadEMIs();loadEmergencyFund();})();
+
+  function switchTab(name,btn){
+    document.querySelectorAll(".tab-btn").forEach(b=>b.classList.remove("active"));
+    document.querySelectorAll(".tab-content").forEach(c=>c.classList.remove("active"));
+    document.getElementById("tab-"+name).classList.add("active");
+    btn.classList.add("active");
+  }
+
+  async function loadGoals(){
+    const{ok,data}=await apiFetch("/goals/");
+    const el=document.getElementById("goals-list");
+    if(!ok||data.length===0){el.innerHTML='<div style="text-align:center;padding:40px;color:#7f8c8d">No goals yet. Add your first goal!</div>';return;}
+    el.innerHTML=data.map(g=>{
+      const pct=Math.min(100,g.target_amount>0?(g.saved_amount/g.target_amount*100):0);
+      const color=pct>=100?"#2ecc71":pct>=50?"#3498db":"#f39c12";
+      const rem=g.target_amount-g.saved_amount;
+      const deadlineHtml=g.deadline?`Due: ${formatDate(g.deadline)} (${Math.ceil((new Date(g.deadline)-new Date())/(1000*60*60*24))>0?Math.ceil((new Date(g.deadline)-new Date())/(1000*60*60*24))+' days left':'Overdue!'})`:''
+      return `<div class="goal-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <div style="display:flex;align-items:center;gap:10px">
+            <span style="font-size:28px">${g.icon}</span>
+            <div><strong style="font-size:15px">${g.name}</strong><div style="font-size:12px;color:#7f8c8d">${deadlineHtml}</div></div>
+          </div>
+          <button onclick="deleteGoal(${g.id})" class="btn btn-danger btn-sm">🗑️</button>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;background:${color}"></div></div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-top:8px">
+          <span>Saved: <strong style="color:${color}">${formatCurrency(g.saved_amount)}</strong></span>
+          <span>${pct.toFixed(1)}%</span>
+          <span>Target: <strong>${formatCurrency(g.target_amount)}</strong></span>
+        </div>
+        ${rem>0?`<div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+          <input type="number" id="dep-${g.id}" class="form-control" placeholder="Add amount" style="max-width:140px"/>
+          <button onclick="deposit(${g.id})" class="btn btn-primary btn-sm">+ Add</button>
+          <span style="font-size:12px;color:#7f8c8d">${formatCurrency(rem)} more needed</span>
+        </div>`:'<div style="margin-top:8px;color:#27ae60;font-weight:600">🎉 Goal Achieved!</div>'}
+      </div>`;
+    }).join("");
+  }
+
+  async function addGoal(){
+    const p={name:document.getElementById("g-name").value,icon:document.getElementById("g-icon").value,target_amount:document.getElementById("g-target").value,saved_amount:document.getElementById("g-saved").value||0,deadline:document.getElementById("g-deadline").value};
+    if(!p.name||!p.target_amount){showToast("Fill name and target amount","error");return;}
+    const{ok}=await apiFetch("/goals/add","POST",p);
+    if(ok){showToast("✅ Goal added!","success");loadGoals();}else showToast("Failed","error");
+  }
+
+  async function deposit(id){
+    const a=document.getElementById("dep-"+id).value;
+    if(!a){showToast("Enter amount","error");return;}
+    const{ok}=await apiFetch("/goals/"+id+"/deposit","POST",{amount:parseFloat(a)});
+    if(ok){showToast("✅ Deposit added!","success");loadGoals();}else showToast("Failed","error");
+  }
+
+  async function deleteGoal(id){
+    if(!confirm("Delete this goal?"))return;
+    const{ok}=await apiFetch("/goals/"+id,"DELETE");
+    if(ok){showToast("Deleted","success");loadGoals();}
+  }
+
+  async function loadEMIs(){
+    const{ok,data}=await apiFetch("/goals/emi");
+    const el=document.getElementById("emi-list");
+    const sum=document.getElementById("emi-summary");
+    if(!ok||data.length===0){el.innerHTML='<div style="text-align:center;padding:40px;color:#7f8c8d">No EMIs yet!</div>';sum.innerHTML="";return;}
+    const totalEMI=data.reduce((s,e)=>s+e.emi_amount,0);
+    const totalRem=data.reduce((s,e)=>s+e.total_remaining,0);
+    const dueSoon=data.filter(e=>e.is_due_soon).length;
+    sum.innerHTML=`
+      <div class="card" style="text-align:center"><div style="font-size:11px;color:#7f8c8d;text-transform:uppercase;margin-bottom:6px">Monthly EMIs</div><div style="font-size:22px;font-weight:700;color:#e74c3c">${formatCurrency(totalEMI)}</div></div>
+      <div class="card" style="text-align:center"><div style="font-size:11px;color:#7f8c8d;text-transform:uppercase;margin-bottom:6px">Total Remaining</div><div style="font-size:22px;font-weight:700;color:#3498db">${formatCurrency(totalRem)}</div></div>
+      <div class="card" style="text-align:center"><div style="font-size:11px;color:#7f8c8d;text-transform:uppercase;margin-bottom:6px">Due Soon</div><div style="font-size:22px;font-weight:700;color:${dueSoon>0?'#f39c12':'#2ecc71'}">${dueSoon} EMIs</div></div>`;
+    el.innerHTML=data.map(e=>`
+      <div class="emi-card ${e.is_due_soon?(e.months_left===0?'overdue':'due-soon'):''}">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div style="display:flex;align-items:center;gap:12px">
+            <span style="font-size:28px">${e.icon}</span>
+            <div><strong style="font-size:15px">${e.name}</strong>
+            <div style="font-size:12px;color:#7f8c8d">Due: ${formatDate(e.due_date)} · ${e.months_left} months left ${e.is_due_soon?'<span style="color:#e74c3c;font-weight:700">⚠️ Due Soon!</span>':''}</div></div>
+          </div>
+          <button onclick="deleteEMI(${e.id})" class="btn btn-danger btn-sm">🗑️</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px">
+          <div style="text-align:center;background:#f8fafb;border-radius:8px;padding:10px"><div style="font-size:11px;color:#7f8c8d">Monthly EMI</div><div style="font-weight:700;color:#e74c3c">${formatCurrency(e.emi_amount)}</div></div>
+          <div style="text-align:center;background:#f8fafb;border-radius:8px;padding:10px"><div style="font-size:11px;color:#7f8c8d">Months Left</div><div style="font-weight:700;color:#3498db">${e.months_left}</div></div>
+          <div style="text-align:center;background:#f8fafb;border-radius:8px;padding:10px"><div style="font-size:11px;color:#7f8c8d">Total Remaining</div><div style="font-weight:700;color:#9b59b6">${formatCurrency(e.total_remaining)}</div></div>
+        </div>
+      </div>`).join("");
+  }
+
+  async function addEMI(){
+    const p={name:document.getElementById("e-name").value,icon:document.getElementById("e-icon").value,loan_amount:document.getElementById("e-loan").value||0,emi_amount:document.getElementById("e-amount").value,due_date:document.getElementById("e-due").value,total_months:document.getElementById("e-months").value};
+    if(!p.name||!p.emi_amount||!p.due_date||!p.total_months){showToast("Fill all fields","error");return;}
+    const{ok}=await apiFetch("/goals/emi/add","POST",p);
+    if(ok){showToast("✅ EMI added!","success");loadEMIs();}else showToast("Failed","error");
+  }
+
+  async function deleteEMI(id){
+    if(!confirm("Delete this EMI?"))return;
+    const{ok}=await apiFetch("/goals/emi/"+id,"DELETE");
+    if(ok){showToast("Deleted","success");loadEMIs();}
+  }
+
+  async function loadEmergencyFund(){
+    const{ok,data}=await apiFetch("/goals/emergency");
+    const el=document.getElementById("ef-status");
+    if(!ok)return;
+    document.getElementById("ef-amount").value=data.saved_amount||"";
+    const colors={safe:"#2ecc71",good:"#3498db",building:"#f39c12",not_started:"#e74c3c"};
+    const labels={safe:"✅ You're Safe!",good:"👍 Good Progress",building:"🔨 Building Up",not_started:"🚨 Not Started"};
+    const c=colors[data.status];
+    el.innerHTML=`<div style="font-size:40px;margin-bottom:8px">🆘</div>
+      <div style="font-size:18px;font-weight:700;color:${c};margin-bottom:12px">${labels[data.status]}</div>
+      <div style="font-size:28px;font-weight:800;margin-bottom:4px">${formatCurrency(data.saved_amount)}</div>
+      <div style="font-size:13px;color:#7f8c8d;margin-bottom:20px">Currently saved</div>
+      <div style="text-align:left">
+        <div style="font-size:13px;font-weight:600;margin-bottom:6px">3-Month Target: ${formatCurrency(data.target_3_months)}</div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${data.progress_3m}%;background:#3498db"></div></div>
+        <div style="font-size:12px;color:#7f8c8d;margin-bottom:12px">${data.progress_3m}% complete</div>
+        <div style="font-size:13px;font-weight:600;margin-bottom:6px">6-Month Target: ${formatCurrency(data.target_6_months)}</div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${data.progress_6m}%;background:#2ecc71"></div></div>
+        <div style="font-size:12px;color:#7f8c8d">${data.progress_6m}% complete</div>
+      </div>
+      <div style="margin-top:14px;font-size:12px;color:#7f8c8d">Avg monthly expense: ${formatCurrency(data.avg_monthly_expense)}</div>`;
+  }
+
+  async function updateEmergencyFund(){
+    const a=document.getElementById("ef-amount").value;
+    if(!a){showToast("Enter amount","error");return;}
+    const{ok}=await apiFetch("/goals/emergency/update","POST",{amount:parseFloat(a)});
+    if(ok){showToast("✅ Updated!","success");loadEmergencyFund();}
+  }
+
+  async function calculateEMI(){
+    const p={principal:parseFloat(document.getElementById("c-principal").value),annual_rate:parseFloat(document.getElementById("c-rate").value),tenure_months:parseInt(document.getElementById("c-tenure").value)};
+    if(!p.principal||!p.annual_rate||!p.tenure_months){showToast("Fill all fields","error");return;}
+    const{ok,data}=await apiFetch("/goals/emi/calculate","POST",p);
+    if(ok){
+      document.getElementById("r-emi").textContent=formatCurrency(data.emi);
+      document.getElementById("r-total").textContent=formatCurrency(data.total_payment);
+      document.getElementById("r-interest").textContent=formatCurrency(data.total_interest);
+      document.getElementById("r-principal").textContent=formatCurrency(data.principal);
+      document.getElementById("calc-result").style.display="block";
+    }
+  }
+</script>
+<script src="../js/chatbot.js"></script>
+</body>
+</html>

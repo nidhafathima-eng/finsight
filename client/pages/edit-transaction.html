@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FinSight – Edit Transaction</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+
+<button class="hamburger" id="hamburger">☰</button>
+
+<div class="layout">
+  <div class="sidebar" id="sidebar"></div>
+
+  <main class="main-content">
+    <div class="page-header">
+      <h1>✏️ Edit Transaction</h1>
+      <p>Update the transaction details below</p>
+    </div>
+
+    <div class="form-card">
+      <div class="alert" id="msg"></div>
+
+      <!-- Transaction type label (read-only) -->
+      <div class="form-group">
+        <label>Transaction Type</label>
+        <input type="text" id="type-display" class="form-control" disabled style="background:#f0f4f8"/>
+      </div>
+
+      <!-- Amount -->
+      <div class="form-group">
+        <label>Amount (₹) *</label>
+        <input type="number" id="amount" class="form-control" min="1" step="0.01" required/>
+      </div>
+
+      <!-- Category (dynamically populated based on type) -->
+      <div class="form-group">
+        <label>Category *</label>
+        <select id="category" class="form-control" required></select>
+      </div>
+
+      <!-- Date -->
+      <div class="form-group">
+        <label>Date *</label>
+        <input type="date" id="date" class="form-control" required/>
+      </div>
+
+      <!-- Notes -->
+      <div class="form-group">
+        <label>Notes</label>
+        <textarea id="notes" class="form-control" rows="3"></textarea>
+      </div>
+
+      <div style="display:flex;gap:12px">
+        <button onclick="saveChanges()" class="btn btn-primary">💾 Save Changes</button>
+        <a href="history.html" class="btn btn-outline">Cancel</a>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="../js/utils.js"></script>
+<script>
+  const INCOME_CATS  = ["Salary","Freelance","Business","Other"];
+  const EXPENSE_CATS = ["Food","Travel","Bills","Rent","Shopping","Other"];
+
+  // Get transaction ID from URL query string
+  const params = new URLSearchParams(window.location.search);
+  const txId = params.get("id");
+
+  (async () => {
+    await requireAuth();
+    buildSidebar("history.html");
+
+    if (!txId) {
+      window.location.href = "history.html";
+      return;
+    }
+    loadTransaction();
+  })();
+
+  async function loadTransaction() {
+    const { ok, data } = await apiFetch(`/transactions/${txId}`);
+    if (!ok) {
+      showToast("Transaction not found", "error");
+      setTimeout(() => window.location.href = "history.html", 1500);
+      return;
+    }
+
+    // Fill form fields with existing data
+    document.getElementById("type-display").value = data.type.charAt(0).toUpperCase() + data.type.slice(1);
+    document.getElementById("amount").value = data.amount;
+    document.getElementById("date").value   = data.date;
+    document.getElementById("notes").value  = data.notes || "";
+
+    // Populate category dropdown based on type
+    const cats = data.type === "income" ? INCOME_CATS : EXPENSE_CATS;
+    const sel  = document.getElementById("category");
+    cats.forEach(c => {
+      const opt = document.createElement("option");
+      opt.value = c; opt.textContent = c;
+      if (c === data.category) opt.selected = true;
+      sel.appendChild(opt);
+    });
+  }
+
+  async function saveChanges() {
+    const payload = {
+      amount:   parseFloat(document.getElementById("amount").value),
+      category: document.getElementById("category").value,
+      date:     document.getElementById("date").value,
+      notes:    document.getElementById("notes").value
+    };
+
+    if (!payload.amount || !payload.category || !payload.date) {
+      document.getElementById("msg").textContent = "Please fill all required fields";
+      document.getElementById("msg").className   = "alert alert-error show";
+      return;
+    }
+
+    const { ok, data } = await apiFetch(`/transactions/${txId}`, "PUT", payload);
+
+    if (ok) {
+      showToast("✅ Transaction updated!", "success");
+      setTimeout(() => window.location.href = "history.html", 1200);
+    } else {
+      document.getElementById("msg").textContent = data.error || "Update failed";
+      document.getElementById("msg").className   = "alert alert-error show";
+    }
+  }
+</script>
+<script src="../js/chatbot.js"></script>
+</body>
+</html>

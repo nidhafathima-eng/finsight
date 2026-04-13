@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FinSight – Profile</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+  <style>
+    .role-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+    .role-card{border:2px solid #e8ecf0;border-radius:10px;padding:12px 8px;text-align:center;cursor:pointer;transition:all 0.2s;background:white}
+    .role-card:hover{border-color:#3498db;background:#ebf5fb}
+    .role-card.selected{border-color:#2ecc71;background:#eafaf1;box-shadow:0 2px 8px rgba(46,204,113,0.3)}
+    .role-card .role-icon{font-size:24px;display:block;margin-bottom:4px}
+    .role-card .role-name{font-size:12px;font-weight:600;color:#2c3e50}
+    body.dark .role-card{background:#242938;border-color:#2a3040;color:#e0e6ed}
+    body.dark .role-card.selected{background:#1a3a2a;border-color:#2ecc71}
+    .info-row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #ecf0f1;align-items:center}
+    .info-row:last-child{border-bottom:none}
+    .tip-card{background:linear-gradient(135deg,#667eea,#764ba2);color:white;border-radius:12px;padding:16px;margin-top:16px}
+  </style>
+</head>
+<body>
+<button class="hamburger" id="hamburger">☰</button>
+<div class="layout">
+  <div class="sidebar" id="sidebar"></div>
+  <main class="main-content">
+    <div class="page-header">
+      <h1>⚙️ Profile & Settings</h1>
+      <p>Your account and role details</p>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start">
+
+      <!-- Left: Profile info -->
+      <div>
+        <div class="form-card">
+          <div style="text-align:center;margin-bottom:24px">
+            <div id="avatar" style="width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:32px;margin:0 auto 12px;background:#3498db">👤</div>
+            <h3 id="profile-name" style="font-size:18px">Loading...</h3>
+            <div id="role-tag" style="display:inline-block;padding:4px 14px;border-radius:20px;color:white;font-size:12px;font-weight:700;margin-top:6px;background:#3498db"></div>
+          </div>
+
+          <div style="background:#f8fafb;border-radius:10px;padding:14px;margin-bottom:20px">
+            <div class="info-row">
+              <span style="color:#7f8c8d;font-size:13px">Email</span>
+              <span id="info-email" style="font-weight:600;font-size:13px">—</span>
+            </div>
+            <div class="info-row">
+              <span style="color:#7f8c8d;font-size:13px">Role</span>
+              <span id="info-role" style="font-weight:600;font-size:13px">—</span>
+            </div>
+            <div class="info-row">
+              <span style="color:#7f8c8d;font-size:13px">Member Since</span>
+              <span id="info-since" style="font-weight:600;font-size:13px">—</span>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px">
+            <div class="card" style="text-align:center;padding:14px">
+              <div style="font-size:20px;font-weight:700;color:#27ae60" id="stat-income">—</div>
+              <div style="font-size:11px;color:#7f8c8d;margin-top:4px">Total Income</div>
+            </div>
+            <div class="card" style="text-align:center;padding:14px">
+              <div style="font-size:20px;font-weight:700;color:#e74c3c" id="stat-expense">—</div>
+              <div style="font-size:11px;color:#7f8c8d;margin-top:4px">Total Expense</div>
+            </div>
+          </div>
+
+          <!-- Role tips -->
+          <div class="tip-card" id="tip-card" style="display:none">
+            <div style="font-weight:700;margin-bottom:8px;font-size:14px">💡 Tips for You</div>
+            <ul id="tip-list" style="margin:0;padding-left:18px;font-size:13px;line-height:1.8"></ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Change role -->
+      <div>
+        <div class="form-card">
+          <h3 style="margin-bottom:6px">Change My Role</h3>
+          <p style="font-size:13px;color:#7f8c8d;margin-bottom:16px">Update your profile to get relevant categories and tips</p>
+
+          <div class="role-grid" id="role-grid">
+            <!-- filled by JS -->
+          </div>
+          <input type="hidden" id="new-role"/>
+
+          <button onclick="updateRole()" class="btn btn-primary" style="width:100%;justify-content:center;margin-bottom:16px">
+            💾 Save Role
+          </button>
+          <div id="role-msg" class="alert"></div>
+        </div>
+
+        <div class="form-card" style="margin-top:0">
+          <h3 style="margin-bottom:16px">Account Actions</h3>
+          <button onclick="logout()" class="btn btn-danger" style="width:100%;justify-content:center">
+            🚪 Logout
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="../js/utils.js"></script>
+<script>
+  const ROLES = [
+    { key:"student",    icon:"🎓", name:"Student",    desc:"College/School" },
+    { key:"housewife",  icon:"🏠", name:"Housewife",  desc:"Home manager"   },
+    { key:"salaried",   icon:"💼", name:"Salaried",   desc:"Job/Employee"   },
+    { key:"business",   icon:"🏢", name:"Business",   desc:"Own business"   },
+    { key:"freelancer", icon:"💻", name:"Freelancer", desc:"Self-employed"  },
+    { key:"retired",    icon:"🌅", name:"Retired",    desc:"Senior citizen" },
+  ];
+  const ROLE_COLORS = {
+    student:"#3498db",housewife:"#e91e63",salaried:"#2ecc71",
+    business:"#9b59b6",freelancer:"#f39c12",retired:"#27ae60"
+  };
+  const ROLE_TIPS = {
+    student:    ["Save at least ₹500/month","Track every small expense","Avoid credit card debt"],
+    housewife:  ["Track daily grocery spending","Budget for festivals and occasions","Save for family emergencies"],
+    salaried:   ["Follow 50/30/20 rule","Invest 15% of salary","Build 6-month emergency fund"],
+    business:   ["Separate business and personal funds","Track GST and taxes","Review profit margins monthly"],
+    freelancer: ["Save 30% for taxes","Invoice on time","Build 3-month expense cushion"],
+    retired:    ["Monitor medical expenses closely","Keep 6 months in liquid savings","Review investments quarterly"],
+  };
+
+  let currentRole = localStorage.getItem("fs_role") || "salaried";
+
+  (async () => {
+    await requireAuth();
+    buildSidebar("profile.html");
+
+    // Build role grid
+    const grid = document.getElementById("role-grid");
+    grid.innerHTML = ROLES.map(r => `
+      <div class="role-card ${r.key === currentRole ? 'selected' : ''}" onclick="pickRole('${r.key}',this)">
+        <span class="role-icon">${r.icon}</span>
+        <div class="role-name">${r.name}</div>
+        <div class="role-desc" style="font-size:10px;color:#7f8c8d">${r.desc}</div>
+      </div>
+    `).join("");
+    document.getElementById("new-role").value = currentRole;
+
+    // Load profile
+    const { ok, data } = await apiFetch("/profile/");
+    const name  = localStorage.getItem("fs_name") || getUserEmail().split("@")[0];
+    const role  = currentRole;
+    const rl    = ROLES.find(r => r.key === role) || ROLES[0];
+    const color = ROLE_COLORS[role] || "#3498db";
+
+    document.getElementById("profile-name").textContent = name;
+    document.getElementById("info-email").textContent   = getUserEmail();
+    document.getElementById("info-role").textContent    = `${rl.icon} ${rl.name}`;
+    document.getElementById("role-tag").textContent     = `${rl.icon} ${rl.name}`;
+    document.getElementById("role-tag").style.background= color;
+    document.getElementById("avatar").style.background  = color;
+
+    if (ok) {
+      document.getElementById("info-since").textContent = formatDate(data.member_since);
+    }
+
+    // Tips
+    const tips = ROLE_TIPS[role] || [];
+    if (tips.length) {
+      document.getElementById("tip-list").innerHTML = tips.map(t => `<li>${t}</li>`).join("");
+      document.getElementById("tip-card").style.display = "block";
+    }
+
+    // Stats
+    const { ok: ok2, data: sum } = await apiFetch("/transactions/summary");
+    if (ok2) {
+      document.getElementById("stat-income").textContent  = formatCurrency(sum.total_income);
+      document.getElementById("stat-expense").textContent = formatCurrency(sum.total_expense);
+    }
+  })();
+
+  function pickRole(role, card) {
+    document.querySelectorAll(".role-card").forEach(c => c.classList.remove("selected"));
+    card.classList.add("selected");
+    document.getElementById("new-role").value = role;
+  }
+
+  async function updateRole() {
+    const role = document.getElementById("new-role").value;
+    const msg  = document.getElementById("role-msg");
+    const { ok, data } = await apiFetch("/profile/update-role", "POST", { role });
+    if (ok) {
+      localStorage.setItem("fs_role", role);
+      const rl    = ROLES.find(r => r.key === role) || ROLES[0];
+      const color = ROLE_COLORS[role] || "#3498db";
+      localStorage.setItem("fs_role_label", `${rl.icon} ${rl.name}`);
+      currentRole = role;
+      document.getElementById("info-role").textContent    = `${rl.icon} ${rl.name}`;
+      document.getElementById("role-tag").textContent     = `${rl.icon} ${rl.name}`;
+      document.getElementById("role-tag").style.background= color;
+      document.getElementById("avatar").style.background  = color;
+      const tips = ROLE_TIPS[role] || [];
+      document.getElementById("tip-list").innerHTML = tips.map(t=>`<li>${t}</li>`).join("");
+      document.getElementById("tip-card").style.display = "block";
+      msg.textContent = "✅ Role updated!";
+      msg.className = "alert alert-success show";
+      setTimeout(() => msg.className = "alert", 2500);
+    } else {
+      msg.textContent = data.error || "Failed to update";
+      msg.className = "alert alert-error show";
+    }
+  }
+</script>
+<script src="../js/chatbot.js"></script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FinSight – Dashboard</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+
+<button class="hamburger" id="hamburger">☰</button>
+
+<div class="layout">
+  <div class="sidebar" id="sidebar"></div>
+
+  <main class="main-content">
+    <div class="page-header">
+      <h1>Dashboard</h1>
+      <p id="greeting">Welcome back! Here's your financial overview.</p>
+    </div>
+
+    <!-- Budget Alerts Banner -->
+    <div id="alerts-banner"></div>
+
+    <!-- Summary Cards -->
+    <div class="cards-row">
+      <div class="card summary-card">
+        <div class="card-icon green">💚</div>
+        <div class="card-info">
+          <h3>Total Income</h3>
+          <div class="amount income" id="total-income">Loading...</div>
+        </div>
+      </div>
+      <div class="card summary-card">
+        <div class="card-icon red">❤️</div>
+        <div class="card-info">
+          <h3>Total Expense</h3>
+          <div class="amount expense" id="total-expense">Loading...</div>
+        </div>
+      </div>
+      <div class="card summary-card">
+        <div class="card-icon blue">💙</div>
+        <div class="card-info">
+          <h3>Current Balance</h3>
+          <div class="amount balance" id="balance">Loading...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="quick-actions">
+      <a href="add-income.html"  class="btn btn-primary">➕ Add Income</a>
+      <a href="add-expense.html" class="btn btn-danger">➖ Add Expense</a>
+      <a href="budget.html"      class="btn btn-outline">💰 Budget</a>
+      <a href="ai-analysis.html" class="btn btn-outline">🤖 AI Analysis</a>
+      <a href="history.html"     class="btn btn-outline">🗂️ View All</a>
+    </div>
+
+    <!-- Recent Transactions -->
+    <div class="table-wrap">
+      <div class="table-header">
+        <h3>Recent Transactions</h3>
+        <a href="history.html" class="btn btn-outline btn-sm">View All →</a>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Date</th><th>Type</th><th>Category</th><th>Amount</th><th>Notes</th></tr>
+        </thead>
+        <tbody id="recent-list">
+          <tr><td colspan="5" style="text-align:center;padding:30px;color:#7f8c8d">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="../js/utils.js"></script>
+<script>
+  (async () => {
+    await requireAuth();
+    buildSidebar("dashboard.html");
+
+    // Personalized greeting
+    const hour = new Date().getHours();
+    const greet = hour < 12 ? "Good Morning" : hour < 17 ? "Good Afternoon" : "Good Evening";
+    document.getElementById("greeting").textContent = `${greet}, ${getUserEmail()}! 👋`;
+
+    loadSummary();
+    loadRecent();
+    loadAlerts();
+  })();
+
+  async function loadSummary() {
+    const { ok, data } = await apiFetch("/transactions/summary");
+    if (ok) {
+      document.getElementById("total-income").textContent  = formatCurrency(data.total_income);
+      document.getElementById("total-expense").textContent = formatCurrency(data.total_expense);
+      document.getElementById("balance").textContent       = formatCurrency(data.balance);
+    }
+  }
+
+  async function loadRecent() {
+    const { ok, data } = await apiFetch("/transactions/recent");
+    const tbody = document.getElementById("recent-list");
+    if (!ok || data.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:30px;color:#7f8c8d">No transactions yet</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = data.map(t => `
+      <tr>
+        <td>${formatDate(t.date)}</td>
+        <td><span class="badge badge-${t.type}">${t.type}</span></td>
+        <td>${t.category}</td>
+        <td style="font-weight:600;color:${t.type==='income'?'#27ae60':'#e74c3c'}">
+          ${t.type === "income" ? "+" : "-"}${formatCurrency(t.amount)}
+        </td>
+        <td style="color:#7f8c8d">${t.notes || "—"}</td>
+      </tr>
+    `).join("");
+  }
+
+  async function loadAlerts() {
+    const { ok, data } = await apiFetch("/budget/alerts");
+    const banner = document.getElementById("alerts-banner");
+    if (!ok || data.length === 0) { banner.innerHTML = ""; return; }
+
+    banner.innerHTML = `
+      <div style="background:#fef9e7;border-left:4px solid #f39c12;border-radius:8px;
+                  padding:14px 18px;margin-bottom:20px">
+        <strong>🔔 Budget Alerts (${data.length})</strong>
+        <div style="margin-top:8px;display:flex;gap:10px;flex-wrap:wrap">
+          ${data.map(a => `
+            <span style="background:${a.status==='exceeded'?'#fdecea':'#fef9e7'};
+                  border:1px solid ${a.status==='exceeded'?'#e74c3c':'#f39c12'};
+                  padding:4px 10px;border-radius:20px;font-size:12px;font-weight:600">
+              ${a.status==='exceeded'?'🚨':'⚠️'} ${a.category}: ${a.percentage}%
+            </span>
+          `).join("")}
+        </div>
+        <a href="budget.html" style="font-size:12px;color:#3498db;display:inline-block;margin-top:6px">
+          View Budget Details →
+        </a>
+      </div>`;
+  }
+</script>
+<script src="../js/chatbot.js"></script>
+</body>
+</html>

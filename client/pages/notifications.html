@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FinSight – Notifications</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+<button class="hamburger" id="hamburger">☰</button>
+<div class="layout">
+  <div class="sidebar" id="sidebar"></div>
+  <main class="main-content">
+    <div class="page-header">
+      <h1>🔔 Notifications & Alerts</h1>
+      <p>All your financial alerts in one place</p>
+    </div>
+
+    <div id="notif-list">
+      <div style="text-align:center;padding:40px;color:#7f8c8d">Loading notifications...</div>
+    </div>
+  </main>
+</div>
+<div id="toast" class="toast"></div>
+<script src="../js/utils.js"></script>
+<script src="../js/chatbot.js"></script>
+<script>
+  (async () => {
+    await requireAuth();
+    buildSidebar("notifications.html");
+    loadNotifications();
+  })();
+
+  async function loadNotifications() {
+    const { ok, data } = await apiFetch("/goals/notifications");
+    const container = document.getElementById("notif-list");
+
+    if (!ok || data.length === 0) {
+      container.innerHTML = `
+        <div class="card" style="text-align:center;padding:48px">
+          <div style="font-size:48px;margin-bottom:12px">✅</div>
+          <h3 style="margin-bottom:8px">All Clear!</h3>
+          <p style="color:#7f8c8d">No alerts right now. Your finances look healthy!</p>
+        </div>`;
+      return;
+    }
+
+    const priorityColors = { high: "#e74c3c", medium: "#f39c12", low: "#3498db" };
+    const priorityBg     = { high: "#fdecea",  medium: "#fef9e7",  low: "#eaf4fb" };
+
+    container.innerHTML = data.map(n => `
+      <div style="background:${priorityBg[n.priority]};border-left:4px solid ${priorityColors[n.priority]};
+                  border-radius:10px;padding:18px 20px;margin-bottom:12px;
+                  display:flex;align-items:center;gap:16px">
+        <div style="font-size:32px">${n.icon}</div>
+        <div style="flex:1">
+          <div style="font-weight:700;font-size:15px;margin-bottom:4px">${n.title}</div>
+          <div style="font-size:13px;color:#555">${n.message}</div>
+        </div>
+        <div>
+          <span style="background:${priorityColors[n.priority]};color:white;
+                font-size:10px;padding:3px 8px;border-radius:20px;font-weight:700;text-transform:uppercase">
+            ${n.priority}
+          </span>
+        </div>
+      </div>
+    `).join("");
+  }
+</script>
+</body>
+</html>
